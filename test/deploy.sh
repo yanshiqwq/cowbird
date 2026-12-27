@@ -14,10 +14,13 @@ old_id=sha256:$(printf 'c%.0s' {1..64})
 log=$tmpdir/log
 docker() {
   case "$*" in
+    *compose.service*) echo "${svc:-daemon}";;
+    *'{{.Id}}'*) echo abc;;
+    *' ps -aq '*) echo "${selected:-abc}";;
     *project.config_files*) echo "$tmpdir/compose.yml";;
     *compose.project*) echo demo;;
     *Mounts*) echo "$tmpdir/data";;
-    *'config --format json') printf '{"services":{"daemon":{"container_name":"cowbird-daemon","volumes":[{"target":"/data","type":"bind","source":"%s"}]}}}' "${mount:-$tmpdir/data}";;
+    *'config --format json') printf '{"services":{"%s":{"container_name":"%s","volumes":[{"target":"/data","type":"bind","source":"%s"}]}}}' "${svc:-daemon}" "${name:-cowbird-daemon}" "${mount:-$tmpdir/data}";;
     'load '*) echo "Loaded image ID: $new";;
     *org.opencontainers*) echo "$revision";;
     'inspect '*) cat "$tmpdir/id";;
@@ -40,6 +43,10 @@ digest=$(sha256sum <<< payload | cut -d' ' -f1)
 cmd="deploy $revision $digest"
 echo "$old_id" > "$tmpdir/id"
 send status
+if selected=other send status; then exit 1; fi
+export name=legacy-bird svc=app
+echo "$name" > "$state/container"
+send status
 if send 'invalid'; then exit 1; fi
 if mount="$tmpdir" send "$cmd"; then exit 1; fi
 if send "deploy $revision $(printf '0%.0s' {1..64})"; then exit 1; fi
@@ -49,4 +56,5 @@ if fail=1 send "$cmd"; then exit 1; fi
 send "$cmd"
 send "$cmd"
 [[ $(cat "$log") == $'deploy\nrollback\ndeploy' ]]
+grep -q '"app":' "$state/image.yml"
 echo 'deploy tests passed'

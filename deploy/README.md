@@ -8,7 +8,7 @@
 bash deploy/setup.sh
 ```
 
-输入 SSH 直连域名或 IPv4 和端口。普通 Cloudflare 代理域名不适用。脚本会检查现有 cowbird-daemon，必要时安装 gh 并提示 GitHub 授权。仓库管理员用于配置 cowbird-production 环境（仅 main）、写入四项环境密钥、打开仓库变量 COWBIRD_DEPLOY 并触发首次 CI。临时私钥在退出时删除。重复运行会轮换专用密钥。若配置过程失败，确认变量状态后重试。
+输入 SSH 直连域名或 IPv4 和端口。普通 Cloudflare 代理域名不适用。脚本会列出运行中的容器。输入 Cowbird 的实际容器名，脚本按 Compose 标签读取服务名并核对容器 ID，必要时安装 gh 并提示 GitHub 授权。仓库管理员用于配置 cowbird-production 环境（仅 main）、写入四项环境密钥、打开仓库变量 COWBIRD_DEPLOY 并触发首次 CI。临时私钥在退出时删除。重复运行会轮换专用密钥。若配置过程失败，确认变量状态后重试。
 
 ## 发布
 
@@ -19,6 +19,6 @@ main 推送或手动触发 main CI 时，测试通过后构建 full 镜像，在
 ## 维护
 
 - 暂停自动部署：将仓库变量 COWBIRD_DEPLOY 改为 disabled。撤销权限还需从 authorized_keys 删除带 cowbird-ci 注释的专用行并删除环境密钥。
-- 查看运行记录：GitHub Actions → CI → deploy。服务日志用 docker logs cowbird-daemon。
-- 仅重启当前版本用 docker restart cowbird-daemon。单独运行原始 compose up 可能覆盖 CI 选择的镜像。
+- 查看运行记录：GitHub Actions → CI → deploy。服务日志用 docker logs <容器名>。
+- 仅重启当前版本用 docker restart <容器名>。单独运行原始 compose up 可能覆盖 CI 选择的镜像。
 - 接收脚本更新后，审核新版本并重新运行安装脚本。测试入口为 bash test/deploy.sh，以模拟 Docker 验证上线、回滚、重复发布和拒绝路径。
