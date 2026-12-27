@@ -26,7 +26,7 @@
     "daemon": "node bin/cowbird-daemon.js",
     "ls": "node bin/cowbird.js ls",
     "doctor": "node bin/cowbird.js doctor",
-    "test": "node test/contract.js && node test/guard.js && node test/smoke.js && node test/daemon.js && npm run test:drivers",
+    "test": "node --test test/lifecycle.js && node test/contract.js && node test/guard.js && node test/smoke.js && node test/daemon.js && npm run test:drivers",
     "test:drivers": "node lib/platform/workbuddy/selftest.js && node lib/platform/codearts/selftest.js && node lib/platform/qoder/selftest.js && node lib/platform/minimax/selftest.js && node lib/platform/trae/selftest.js",
     "test:net": "node test/halfopen.js"
   },

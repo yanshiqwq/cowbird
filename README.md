@@ -30,7 +30,13 @@ npm login --scope=@yanshiqwq --registry=https://npm.pkg.github.com
 npm i -g @yanshiqwq/cow-bird
 ```
 
-容器：`docker compose up -d`（先在宿主机跑一次 `cowbird login`，把 `./data` 挂进容器）。
+Compose 默认构建 slim 镜像，数据目录为 `./data`。需要浏览器时选择 full。已有容器需重建才能启用 init，直接用 `docker run` 时加 `--init`。
+
+```sh
+COWBIRD_IMAGE_TARGET=full docker compose up -d --build --force-recreate
+```
+
+如果 `cowbird.json` 损坏，程序会停止读取和写入。请修复原文件或从备份恢复后重启。
 
 要求 **Node ≥ 20**。弹浏览器要可选依赖 `npm i playwright-core`；**不装也不影响使用**——登录会改成让你粘一串。
 
@@ -40,12 +46,12 @@ npm i -g @yanshiqwq/cow-bird
 cowbird login                    # 弹浏览器登录；没 playwright 就提示你粘一串
 cowbird ls                       # 有哪些沙箱
 cowbird exec work-01 "uname -a"  # 在沙箱里跑命令
-cowbird daemon start --detach    # 让它们别被回收
+cowbird daemon start --detach    # 启动后台服务
 cowbird daemon targets add work-01
 ```
 
 同一个平台挂第二个账号：`cowbird login --as alt`，之后用 `workbuddy:alt/work-01` 引用；
-换账号是换目录（`platform/<平台>/accounts/<账号>/`），不是改配置。
+每个账号使用独立目录（`platform/<平台>/accounts/<账号>/`）。
 
 ## 命令
 
@@ -86,7 +92,7 @@ cowbird daemon install --systemd       # 生成 unit（Linux）/ 计划任务（
 
 - 各平台都有"没真机验证"的角落，逐条列在 `lib/platform/<平台>/README.md` 的「未验证」表里，用之前扫一眼。
 - 实例 id 超过 2^53，**一律当字符串写**，写成 JSON 数字会被静默舍入成"实例不存在"。
-- `nproc` 读的是 cpuset 不是配额，共享宿主上会虚高；`cowbird info` 把配额/可见/nproc 分三行给。
+- 共享宿主机上，`nproc` 可能高于 CPU 配额。可用 `cowbird info` 对照查看。
 - E2B 成功时 end 帧不带 `exitCode`：见到 end 没写退出码就是 0。
 - 退出码：`0` 成功、`1` 执行失败、`2` 平台没有这个能力。
 
