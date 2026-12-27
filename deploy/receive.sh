@@ -25,18 +25,28 @@ if s.get("container_name")!="cowbird-daemon": sys.exit("容器名称不匹配")
 ' "$data"
 }
 
+probe() {
+  docker exec "$1" node -e "fetch('http://127.0.0.1:8787/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1))"
+}
+
 activate() {
   printf 'services:\n  daemon:\n    image: %s\n    init: true\n' "$1" > "$state/image.yml.tmp" || return 1
   mv "$state/image.yml.tmp" "$state/image.yml" || return 1
   "${compose[@]}" -f "$state/image.yml" up -d --no-deps --no-build --pull never --wait --wait-timeout 90 daemon || return 1
   [[ $(docker inspect -f '{{.Image}}' cowbird-daemon) == "$2" ]] || return 1
-  docker exec cowbird-daemon node -e "fetch('http://127.0.0.1:8787/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1))"
+  probe cowbird-daemon
 }
 
 switch_image() {
   local old
   old=$(docker inspect -f '{{.Image}}' cowbird-daemon)
-  [[ "$old" != "$1" ]] || return 0
+  if [[ "$old" == "$1" ]]; then
+    local status
+    status=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' cowbird-daemon)
+    [[ "$status" == 'running healthy' ]] || die "镜像相同，容器状态异常：$status"
+    probe cowbird-daemon || die '镜像相同，/health 检查失败'
+    return 0
+  fi
   docker tag "$old" cowbird-local:previous
   docker tag "$1" cowbird-local:current
   if activate cowbird-local:current "$1"; then echo "已部署 $revision"; return 0; fi

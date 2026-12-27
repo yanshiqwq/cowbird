@@ -20,6 +20,7 @@ docker() {
     *'config --format json') printf '{"services":{"daemon":{"container_name":"cowbird-daemon","volumes":[{"target":"/data","type":"bind","source":"%s"}]}}}' "${mount:-$tmpdir/data}";;
     'load '*) echo "Loaded image ID: $new";;
     *org.opencontainers*) echo "$revision";;
+    *State.Status*) echo "${health:-running healthy}";;
     'inspect '*) cat "$tmpdir/id";;
     'tag '*) :;;
     *' up '*)
@@ -48,5 +49,8 @@ if fail=1 send "$cmd"; then exit 1; fi
 [[ $(cat "$log") == $'deploy\nrollback' ]]
 send "$cmd"
 send "$cmd"
+if health='exited unhealthy' send "$cmd"; then exit 1; fi
+if health='running unhealthy' send "$cmd"; then exit 1; fi
+if fail=1 send "$cmd"; then exit 1; fi
 [[ $(cat "$log") == $'deploy\nrollback\ndeploy' ]]
 echo 'deploy tests passed'
