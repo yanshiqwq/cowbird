@@ -9,6 +9,8 @@ envname=cowbird-production
 for bin in docker ssh-keygen flock python3 curl; do command -v "$bin" >/dev/null || die "缺少 $bin"; done
 [[ $(uname -m) == x86_64 ]] || die '仅支持 x86_64'
 docker compose up --help | grep -q -- '--wait-timeout' || die '需要支持 --wait-timeout 的 Compose v2'
+docker ps --format 'table {{.Names}}\t{{.Image}}'
+read -rp 'Cowbird 容器名 [cowbird-daemon]: ' container
 check_stack
 echo "Compose 文件 $file，数据目录 $data"
 read -rp '直连 SSH 主机名或 IPv4（不经过普通 Cloudflare 代理）: ' host
@@ -47,6 +49,7 @@ fi
 ssh-keygen -q -t ed25519 -N '' -C cowbird-ci -f "$tmp/key"
 mkdir -p "$state" "$HOME/.ssh"
 chmod 700 "$state" "$HOME/.ssh"
+printf '%s\n' "$container" > "$state/container"
 install -m 700 "$here/receive.sh" "$state/receive.sh"
 auth="$HOME/.ssh/authorized_keys"
 touch "$auth"
