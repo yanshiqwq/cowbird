@@ -138,7 +138,8 @@ function readState() {
   });
   console.log('\nHTTP 接口');
   const logstore = new LogStore(path.join(cfg.PATHS.logs, 'daemon.log'));
-  const schedulerStub = { state: { startedAt: new Date().toISOString() }, snapshot: async () => ({ ok: true }) };
+  const schedulerStub = new Scheduler();
+  schedulerStub.snapshot = async () => ({ ok: true });
   const server = createServer({ scheduler: schedulerStub, log: () => {}, logstore, token: 'tk' });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
@@ -161,6 +162,35 @@ function readState() {
     const r = await req('GET', '/health');
     assert.strictEqual(r.status, 200);
     assert.ok(/cowbird-daemon/.test(r.text));
+  });
+
+  await okA('调度间隔读取失败时报告 503，配置恢复后继续保活并恢复 200', async () => {
+    const s = schedulerStub;
+    const pending = [];
+    const original = global.setTimeout;
+    // 只在推进调度器时截获定时器，HTTP 请求使用真实时钟。
+    async function advance(fn) {
+      global.setTimeout = (tick, ms) => pending.push({ tick, ms });
+      try { await fn(); } finally { global.setTimeout = original; }
+    }
+
+    fs.writeFileSync(cfg.PATHS.config, '{"heal":null}');
+    await advance(() => s._loop('heal', () => s.conf.heal.intervalMs, () => s.healNow(), 0));
+    await advance(pending.shift().tick);
+    assert.strictEqual(pending.length, 1);
+    assert.strictEqual(pending[0].ms, 30000);
+    const failed = await req('GET', '/health');
+    assert.strictEqual(failed.status, 503);
+    assert.strictEqual(JSON.parse(failed.text).ok, false);
+
+    fs.writeFileSync(cfg.PATHS.config, '{"heal":{"intervalMs":90000}}');
+    await advance(pending.shift().tick);
+    assert.strictEqual(s.state.lastHeal.skipped, 'no-targets');
+    assert.strictEqual(pending.length, 1);
+    assert.strictEqual(pending[0].ms, 90000);
+    const recovered = await req('GET', '/health');
+    assert.strictEqual(recovered.status, 200);
+    assert.strictEqual(JSON.parse(recovered.text).ok, true);
   });
 
   await okA('没有令牌 → 401', async () => {
