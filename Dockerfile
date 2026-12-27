@@ -1,17 +1,10 @@
-# cowbird daemon 镜像
-#
-#   docker build -t cowbird-daemon:slim --target slim .      # 纯 HTTP 刷 token，~150MB（默认最后一个 stage 是 full，别漏 --target）
-#   docker build -t cowbird-daemon:full .                    # 带 chromium，能跑浏览器登录
-#
-# full 版多出来的东西只有一个用途：cookie 快满 7 天时，用真浏览器走一次 SSO 换新 session。
-# 不需要它就把 renew.enabled 留 false，用 slim 就行。
+# slim 用于 HTTP 刷新，full 另含 Chromium 和 Playwright。
 ARG NODE_IMAGE=node:22-bookworm-slim
 
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-# playwright-core 是 optionalDependency，装它但不装浏览器二进制，slim 版靠它也只是个空驱动
-RUN npm ci --omit=dev --omit=optional --no-audit --no-fund
+RUN npm ci --omit=dev --omit=optional --no-audit --no-fund && mkdir -p node_modules
 
 FROM ${NODE_IMAGE} AS base
 # 容器里必须听 0.0.0.0，否则宿主端口映射打不进去（映射转到容器 IP，不是容器回环）。
@@ -41,6 +34,8 @@ FROM base AS slim
 
 # ---------- full：带 chromium，能自动续登录态 ----------
 FROM base AS full
+RUN npm ci --omit=dev --include=optional --no-audit --no-fund \
+ && node -e "require('playwright-core')"
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-noto-cjk ca-certificates \

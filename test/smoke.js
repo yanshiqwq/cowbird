@@ -149,12 +149,14 @@ function frame(obj) {
     const leftovers = fs.readdirSync(TMP).filter((f) => f.includes('.tmp-'));
     assert.deepStrictEqual(leftovers, [], '不应残留临时文件：' + leftovers.join(','));
   });
-  ok('配置损坏时不装成"没有配置"：留 .corrupt 且不抛', () => {
-    fs.writeFileSync(cfg.PATHS.config, '{ 这不是 JSON');
-    const c = cfg.readConfig();                  // 不抛
-    assert.deepStrictEqual(c.platforms, {});     // 退回默认值
-    assert.ok(fs.existsSync(cfg.PATHS.config + '.corrupt'), '应另存一份 .corrupt');
-    cfg.writeConfig({ daemon: { token: 'tk-2' } });   // 能自愈
+  ok('配置损坏时保留原件，修复后恢复写入', () => {
+    const original = fs.readFileSync(cfg.PATHS.config);
+    fs.writeFileSync(cfg.PATHS.config, '{');
+    assert.throws(() => cfg.readConfig(), /cowbird.json/);
+    assert.throws(() => cfg.writeConfig({ daemon: { token: 'tk-2' } }), /cowbird.json/);
+    assert.strictEqual(fs.readFileSync(cfg.PATHS.config, 'utf8'), '{');
+    fs.writeFileSync(cfg.PATHS.config, original);
+    cfg.writeConfig({ daemon: { token: 'tk-2' } });
     assert.strictEqual(cfg.readConfig().daemon.token, 'tk-2');
   });
 
@@ -245,7 +247,7 @@ function frame(obj) {
     let closed = 0;
     const kp = new Keepalive({ sessionId: 's1', token: 't', link: 'https://x' },
       { nudgeSec: 9999, stallAfterNudgeSec: 30, log: () => {} });
-    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), close: () => { closed++; } };
+    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), abort: () => { closed++; } };
     kp.state.connected = true;
     kp._silentFrom = Date.now() - 31000;       // 31 秒前开始催，此后零字节
     await kp.tick();
@@ -256,7 +258,7 @@ function frame(obj) {
     let closed = 0;
     const kp = new Keepalive({ sessionId: 's1', token: 't', link: 'https://x' },
       { nudgeSec: 9999, stallAfterNudgeSec: 30, log: () => {} });
-    kp._acp = { lastByteAt: Date.now(), post: async () => ({ status: 200, text: '' }), close: () => { closed++; } };
+    kp._acp = { lastByteAt: Date.now(), post: async () => ({ status: 200, text: '' }), abort: () => { closed++; } };
     kp.state.connected = true;
     kp._silentFrom = Date.now() - 31000;
     await kp.tick();
@@ -266,7 +268,7 @@ function frame(obj) {
     let closed = 0;
     const kp = new Keepalive({ sessionId: 's1', token: 't', link: 'https://x' },
       { nudgeSec: 0, log: () => {} });
-    kp._acp = { lastByteAt: 0, post: async () => { throw new Error('boom'); }, close: () => { closed++; } };
+    kp._acp = { lastByteAt: 0, post: async () => { throw new Error('boom'); }, abort: () => { closed++; } };
     kp.state.connected = true;
     for (let i = 0; i < 3; i++) { kp._lastNudgeAt = 0; await kp.tick(); }
     assert.strictEqual(closed, 1, '第 3 次失败才重连');
@@ -377,7 +379,7 @@ function frame(obj) {
       probeStatus: async () => ({ status: 'pending', sessionStatus: 'pending' }),
       log: (m) => lines.push(m),
     });
-    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), close: () => {} };
+    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), abort: () => {} };
     kp.state.connected = true;
     await kp.tick();
     assert.ok(lines.some((l) => /平台=pending\/pending/.test(l)), '应带上平台状态：' + lines.join(' | '));
@@ -390,7 +392,7 @@ function frame(obj) {
       probeStatus: async () => { throw new Error('boom'); },
       log: (m) => lines.push(m),
     });
-    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), close: () => {} };
+    kp._acp = { lastByteAt: 0, post: async () => ({ status: 200, text: '' }), abort: () => {} };
     kp.state.connected = true;
     await kp.tick();
     assert.ok(lines.some((l) => /平台=\?\(boom\)/.test(l)), lines.join(' | '));

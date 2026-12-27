@@ -11,8 +11,9 @@ services:
       target: ${COWBIRD_IMAGE_TARGET:-slim}
     image: cowbird-daemon:${COWBIRD_IMAGE_TARGET:-slim}
     container_name: cowbird-daemon
+    init: true
     restart: unless-stopped
-    # 默认只监听回环：走 SSH 隧道或者反代再暴露，别直接怼公网
+    # 仅监听本机回环地址。远程访问请使用 SSH 隧道或受保护的反向代理。
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
